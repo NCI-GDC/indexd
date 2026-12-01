@@ -1,0 +1,17 @@
+---
+services:
+  postgres:
+    image: docker.osdc.io/ncigdc/ci-postgres-18
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: indexd_test
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - '5432'
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U test]
+      interval: 5s
+      timeout: 5s
+      retries: 5

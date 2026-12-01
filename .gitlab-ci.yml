@@ -31,8 +31,7 @@ tox:
     - dnf -y install java-11-amazon-corretto-headless
     - dnf upgrade wget
     - java -version
-    - pip install 'tox > 4'
-    - tox -e py
+    - uvx --with tox-uv tox -e py
 
 .deploy-service-with-salt:
   before_script:
