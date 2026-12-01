@@ -290,7 +290,7 @@ dev = [
 requires-dist = [
     { name = "ddtrace", specifier = ">=4.15.6" },
     { name = "flask", specifier = ">=2.2" },
-    { name = "gunicorn", specifier = ">=23.0.0" },
+    { name = "gunicorn", specifier = ">=27.0.0" },
     { name = "json-log-formatter", specifier = ">=1.1" },
     { name = "jsonschema", specifier = ">4.17" },
     { name = "logstick", specifier = ">=0.1.6" },
