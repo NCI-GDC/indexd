@@ -1,12 +1,16 @@
 import base64
 import multiprocessing
 import os
+from collections.abc import Generator
+from pathlib import Path
+from typing import Any
 
 import pytest
 import requests
 import sqlalchemy
 import swagger_client
 from _pytest import fixtures
+from testcontainers import compose
 
 from indexd import utils as indexd_utils
 from indexd.alias.drivers.alchemy import Base as AliasBase
@@ -16,16 +20,47 @@ from indexd.auth.drivers.alchemy import SQLAlchemyAuthDriver
 from indexd.index.drivers.alchemy import Base as IndexBase
 from indexd.index.drivers.alchemy import SQLAlchemyIndexDriver
 
-PG_URL = (
-    f"postgresql://{indexd_utils.IndexdConfig['user']}:{indexd_utils.IndexdConfig['password']}@"
-    f"{indexd_utils.IndexdConfig['host']}/{indexd_utils.IndexdConfig['database']}"
-)
+TESTS_DOCKER_DIR = Path(__file__).parent.parent
+
+
+def pg_url() -> str:
+    """Build the connection URL lazily, after `docker_services` has set the host."""
+    cfg = indexd_utils.IndexdConfig
+    return (
+        f"postgresql://{cfg['user']}:{cfg['password']}@{cfg['host']}/{cfg['database']}"
+    )
+
 
 INDEXD_TEST_PORT = os.getenv("TEST_INDEXD_PORT", 8001)
 
 
+@pytest.fixture(scope="session")
+def docker_services() -> Generator[compose.DockerCompose | None, Any]:
+    """Start external services via compose, only when integration tests are run."""
+    if os.getenv("CI") or os.getenv("PG_INDEXD_HOST"):
+        # postgres is provided externally (gitlab ci service or user supplied)
+        yield None
+        return
+
+    with compose.DockerCompose(
+        str(TESTS_DOCKER_DIR), "docker-compose.yaml", pull=True, wait=True
+    ) as containers:
+        pg_port = containers.get_service_port("postgres", 5432)
+        host = f"localhost:{pg_port}"
+        os.environ["PG_INDEXD_HOST"] = host
+        # IndexdConfig is read at import time, before this fixture runs.
+        indexd_utils.IndexdConfig["host"] = host
+        indexd_utils.IndexdConfig["root_user"] = "test"
+        indexd_utils.IndexdConfig["root_password"] = "test"
+        indexd_utils.IndexdConfig["root_auth"] = "test:test"
+        # The container is discarded afterwards, and dropping the DB fails while
+        # pooled connections remain.
+        indexd_utils.IndexdConfig["drop_database"] = False
+        yield containers
+
+
 @pytest.fixture(scope="session", autouse=True)
-def setup_indexd_test_database(request):
+def setup_indexd_test_database(request, docker_services):
     """Set up the database to be used for the tests.
 
     autouse: every test runs this fixture, without calling it directly
@@ -60,7 +95,7 @@ def truncate_tables(driver, base):
 
 @pytest.fixture
 def index_driver():
-    driver = SQLAlchemyIndexDriver(PG_URL, auto_migrate=False)
+    driver = SQLAlchemyIndexDriver(pg_url(), auto_migrate=False)
     yield driver
     truncate_tables(driver, IndexBase)
     driver.dispose()
@@ -68,7 +103,7 @@ def index_driver():
 
 @pytest.fixture
 def alias_driver():
-    driver = SQLAlchemyAliasDriver(PG_URL, auto_migrate=False)
+    driver = SQLAlchemyAliasDriver(pg_url(), auto_migrate=False)
     yield driver
     truncate_tables(driver, AliasBase)
     driver.dispose()
@@ -76,7 +111,7 @@ def alias_driver():
 
 @pytest.fixture(scope="session")
 def auth_driver():
-    driver = SQLAlchemyAuthDriver(PG_URL)
+    driver = SQLAlchemyAuthDriver(pg_url())
     yield driver
     driver.dispose()
 
@@ -95,7 +130,7 @@ def index_driver_no_migrate():
     This fixture is designed for testing migration scripts and can be used for
     any other situation where a migration is not desired on instantiation.
     """
-    driver = SQLAlchemyIndexDriver(PG_URL, auto_migrate=False)
+    driver = SQLAlchemyIndexDriver(pg_url(), auto_migrate=False)
     yield driver
     truncate_tables(driver, IndexBase)
     driver.dispose()
@@ -107,7 +142,7 @@ def alias_driver_no_migrate():
     This fixture is designed for testing migration scripts and can be used for
     any other situation where a migration is not desired on instantiation.
     """
-    driver = SQLAlchemyAliasDriver(PG_URL, auto_migrate=False)
+    driver = SQLAlchemyAliasDriver(pg_url(), auto_migrate=False)
     yield driver
     truncate_tables(driver, AliasBase)
     driver.dispose()
@@ -289,7 +324,7 @@ def swg_bulk_client_no_migrate(swg_config_no_migrate):
 
 @pytest.fixture
 def database_engine():
-    engine = sqlalchemy.create_engine(PG_URL)
+    engine = sqlalchemy.create_engine(pg_url())
     yield engine
     engine.dispose()
 
