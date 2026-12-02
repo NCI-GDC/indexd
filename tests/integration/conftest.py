@@ -1,8 +1,8 @@
 import base64
 import multiprocessing
 import os
+import pathlib
 from collections.abc import Generator
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,7 +20,7 @@ from indexd.auth.drivers.alchemy import SQLAlchemyAuthDriver
 from indexd.index.drivers.alchemy import Base as IndexBase
 from indexd.index.drivers.alchemy import SQLAlchemyIndexDriver
 
-TESTS_DOCKER_DIR = Path(__file__).parent.parent
+TESTS_DOCKER_DIR = pathlib.Path(__file__).parent.parent
 
 
 def pg_url() -> str:
