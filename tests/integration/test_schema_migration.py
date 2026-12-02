@@ -22,7 +22,11 @@ from tests.integration.util import make_sql_statement
 
 Base = orm.declarative_base()
 
-TEST_DB = f"postgresql://{indexd_utils.IndexdConfig['root_auth']}@{indexd_utils.IndexdConfig['host']}/test_migration_db"
+
+def test_db_url() -> str:
+    cfg = indexd_utils.IndexdConfig
+    return f"postgresql://{cfg['root_auth']}@{cfg['host']}/test_migration_db"
+
 
 INDEX_TABLES = {
     "index_record": [
@@ -429,11 +433,11 @@ def test_migrate_alias(alias_driver, database_conn):
 
 
 def test_migrate_index_versioning(monkeypatch, index_driver_no_migrate, database_conn):
-    engine = sqlalchemy.create_engine(TEST_DB)
+    engine = sqlalchemy.create_engine(test_db_url())
     if database_exists(engine.url):
         drop_database(engine.url)
 
-    driver = SQLAlchemyIndexTestDriver(TEST_DB)
+    driver = SQLAlchemyIndexTestDriver(test_db_url())
     monkeypatch.setattr("indexd.index.drivers.alchemy.CURRENT_SCHEMA_VERSION", 2)
     monkeypatch.setattr(
         "indexd.index.drivers.alchemy.SCHEMA_MIGRATION_FUNCTIONS",
@@ -459,7 +463,7 @@ def test_migrate_index_versioning(monkeypatch, index_driver_no_migrate, database
     engine.dispose()
 
     # TODO: unify this in similar databases.
-    driver = SQLAlchemyIndexDriver(TEST_DB)
+    driver = SQLAlchemyIndexDriver(test_db_url())
     with driver.session as s:
         v = s.query(IndexSchemaVersion).first()
         assert v.version == 2
