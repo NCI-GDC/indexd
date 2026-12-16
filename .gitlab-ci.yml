@@ -5,6 +5,13 @@ include:
     file:
       - templates/artifacts/python-docker-service.yaml
 
+  # New Salt API deploy jobs (catalog major pin: receives 1.x updates,
+  # never breaking 2.x). Legacy deploy jobs above are left untouched.
+  - component: $CI_SERVER_FQDN/nci-gdc/gitlab-components/deploy-salt-api@1
+    inputs:
+      deploy_target: indexd
+      needs: [containerize]
+
 variables:
   SERVICE_NAME: indexd
   LANGUAGE_VERSION: python3.13
